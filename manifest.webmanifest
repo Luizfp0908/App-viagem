@@ -1,0 +1,15 @@
+{
+  "name": "Rota da Família",
+  "short_name": "Rota",
+  "description": "Planejador de viagens de moto e carro pela América do Sul",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1d1838",
+  "theme_color": "#1d1838",
+  "icons": [
+    {"src": "icon-180.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

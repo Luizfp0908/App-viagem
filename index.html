@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d1838">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rota">
+<title>Rota da Família</title>
+<meta name="description" content="Planejador de viagens de carro e moto pelo Brasil e América do Sul: divide a rota em dias, sugere cidades de parada, postos, pedágios e hotéis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f8f4ef,#14110f);--card:light-dark(#fff,#211c19);--ink:light-dark(#1f1a17,#f4efe9);--mute:light-dark(#6f655d,#aca298);
+--green:#d9481f;--green2:light-dark(#c2410c,#ff8a5c);--sign:#2d2459;--asphalt:#1d1838;--yellow:#f6b93b;--red:#c8321e;--line:light-dark(#ebe3da,#362e29);
+--field:light-dark(#f4efe9,#2a2420);--ok:light-dark(#15803d,#4ade80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+a{color:var(--green2)}
+header{background:linear-gradient(180deg,#1d1838 0%,#3b2a5c 45%,#8a3b52 78%,#d9643a 100%);color:#fff;position:relative;overflow:hidden}
+header .in{max-width:1240px;margin:auto;padding:28px 18px 26px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+header h1{font-size:clamp(34px,6vw,52px);letter-spacing:.5px}
+header p{margin:0;color:#c9cfcb;max-width:60ch}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:repeating-linear-gradient(90deg,var(--yellow) 0 46px,transparent 46px 80px)}
+.sign{background:var(--sign);border:3px solid #fff;border-radius:10px;padding:16px;display:grid;gap:12px;box-shadow:0 0 0 3px var(--sign)}
+.sign label{display:grid;gap:4px;font-weight:600;font-size:14px;color:#e5f1ea}
+.row{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+input,select,button{font:inherit;font-size:16px}
+input,select{width:100%;min-height:44px;border-radius:6px;border:0;padding:8px 10px;background:#fff;color:#111}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.seg{display:flex;border-radius:6px;overflow:hidden;border:2px solid #fff}
+.seg button{flex:1;min-height:40px;border:0;background:transparent;color:#fff;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:var(--sign)}
+.go{min-height:50px;border:0;border-radius:6px;background:var(--yellow);color:#111;font-weight:700;font-size:18px;cursor:pointer;font-family:"Barlow Condensed",sans-serif;letter-spacing:.5px}
+.go:disabled{opacity:.6;cursor:wait}
+main{max-width:1240px;margin:auto;padding:18px}
+#status{min-height:24px;color:var(--mute);font-weight:500}
+#status.err{color:var(--red)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 0 14px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--green2);transition:width .3s}
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:6px 0 16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font:700 30px/1.05 "Barlow Condensed",sans-serif}
+.kpi span{color:var(--mute);font-size:14px}
+.kpi.warn b{color:var(--red)}
+#map{height:min(55vh,460px);border-radius:12px;border:1px solid var(--line);margin-bottom:18px;background:var(--card)}
+.days{display:grid;gap:14px}
+.day{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.day>header{background:var(--sign);color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}
+.day>header::after{display:none}
+.day h3{font-size:26px}
+.day .meta{color:#d6ebdf;font-size:15px}
+.day .body{padding:14px 16px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.day h4{margin:0 0 6px;font-size:15px;color:var(--mute);font-weight:600}
+ul{margin:0;padding-left:18px}
+li{margin:2px 0}
+.pill{display:inline-block;background:var(--line);border-radius:99px;padding:1px 9px;font-size:13px;margin:2px 4px 2px 0}
+.pill.bad{background:var(--red);color:#fff}
+.hotel{border-top:1px solid var(--line);padding:6px 0}
+.hotel:first-child{border-top:0}
+.hotel small{color:var(--mute)}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btn{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:6px;border:2px solid var(--green2);color:var(--green2);text-decoration:none;font-weight:600;font-size:14px}
+.roads{display:grid;gap:6px;margin:6px 0 4px}
+.road{display:grid;grid-template-columns:90px minmax(0,1fr) 70px;gap:8px;align-items:center;font-size:14px}
+.road .t{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.road .t i{display:block;height:100%;background:var(--green2)}
+.shield{font-weight:700;background:#fff;color:#111;border:2px solid #111;border-radius:6px 6px 12px 12px;text-align:center;padding:0 4px}
+section.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0}
+section.box h2{font-size:28px;margin-bottom:8px}
+.note{font-size:13px;color:var(--mute)}
+.empty{padding:30px 0;color:var(--mute)}
+.empty h2{font-size:30px;color:var(--ink);margin-bottom:6px}
+@media(min-width:900px){header .in{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.stops{display:grid;gap:8px}
+.stop{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.stop .sl{display:flex;align-items:center;align-self:end;min-height:44px;gap:6px;font-size:14px;color:#e5f1ea;font-weight:600;white-space:nowrap}
+.stop .sl input{width:22px;min-height:22px;margin:0}
+.x{min-width:44px;min-height:44px;border:2px solid #fff;border-radius:6px;background:transparent;color:#fff;font-size:20px;cursor:pointer}
+.add{min-height:40px;border:2px dashed #fff;border-radius:6px;background:transparent;color:#fff;font-weight:600;cursor:pointer}
+.chk{display:flex!important;align-items:center;gap:8px;grid-template-columns:none}
+.chk input{width:22px;min-height:22px;margin:0}
+.alert{background:light-dark(#fdecea,#3a1a16);border:2px solid var(--red);border-radius:12px;padding:14px 16px;margin:0 0 18px}
+.alert h2{font-size:26px;color:var(--red);margin-bottom:6px}
+.pdf{margin:0 0 16px;min-height:44px;padding:6px 16px;border-radius:6px;border:2px solid var(--green2);background:var(--card);color:var(--green2);font-weight:700;cursor:pointer}
+@media print{header,#status,.bar,.pdf,.links,.leaflet-control-container{display:none!important}body{background:#fff;color:#111}main{padding:0}.day,.alert,.kpi,section.box{break-inside:avoid}#map{height:420px}a{color:#111}}
+.ac{position:absolute;left:0;right:0;top:100%;z-index:1000;list-style:none;margin:2px 0 0;padding:0;background:#fff;color:#111;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.35);max-height:280px;overflow:auto}
+.ac button{display:block;width:100%;text-align:left;border:0;border-top:1px solid #e6e6e6;background:none;padding:10px 12px;min-height:44px;font:inherit;color:#111;cursor:pointer}
+.ac li:first-child button{border-top:0}
+.ac small{color:#666}
+.alts{display:grid;gap:12px}
+.alts .opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.alts .opt{min-height:44px;padding:6px 12px;border-radius:6px;border:2px solid var(--green2);background:var(--card);color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.alts .opt[aria-pressed=true]{background:var(--green2);color:#fff}
+.day{border:0;box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.06)}
+.day>summary{list-style:none;cursor:pointer;display:flex;gap:12px;align-items:center;padding:14px 16px;background:var(--card);color:var(--ink)}
+.day>summary::-webkit-details-marker{display:none}
+.day>summary::after{content:"";width:10px;height:10px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);flex:none;margin-left:auto;transition:transform .2s}
+.day[open]>summary{background:var(--sign);color:#fff}
+.day[open]>summary::after{transform:rotate(-135deg);border-color:#fff}
+.day[open] .meta{color:#d6ebdf}
+.day .meta{color:var(--mute);font-size:14px;display:block;margin-top:2px}
+.day h3{font-size:21px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media print{.sr{position:static;width:auto;height:auto;clip:auto}}
+.dn{flex:none;width:38px;height:38px;border-radius:50%;background:var(--yellow);color:#111;display:grid;place-items:center;font:700 20px "Barlow Condensed",sans-serif}
+.dt{flex:1}
+.hot{color:var(--red)}
+.day[open] .hot{color:#ffd2c9}
+.more summary{cursor:pointer;font-weight:600;margin-top:6px}
+.kpi{box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.kpi b{font-size:clamp(22px,6.5vw,30px);overflow-wrap:anywhere}
+@media(max-width:600px){.kpis{grid-template-columns:1fr 1fr}}
+section.box{box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.05)}
+.toolbar{position:sticky;bottom:0;z-index:500;display:flex;gap:10px;padding:10px 0 calc(10px + env(safe-area-inset-bottom));margin:0 0 12px;background:linear-gradient(transparent,var(--bg) 30%)}
+.tb{flex:1;min-height:48px;border-radius:10px;border:2px solid var(--green2);background:var(--card);color:var(--green2);font:700 17px Barlow,sans-serif;cursor:pointer}
+.tb.main{background:var(--green2);color:#fff}
+.pin{background:var(--sign);color:#fff;border:3px solid #fff;border-radius:50%;display:grid!important;place-items:center;font:700 14px Barlow,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.pin.pinwp{background:var(--yellow);color:#111}
+header .in{padding-top:calc(28px + env(safe-area-inset-top))}
+main{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+button,a{-webkit-tap-highlight-color:transparent}
+@media print{.toolbar{display:none!important}}
+/* ---- visual v3 ---- */
+header .in{padding-bottom:34px}
+header h1{font-size:clamp(38px,9vw,56px);letter-spacing:.3px}
+header h1 em{font-style:normal;color:var(--yellow)}
+header p{color:#e9dff0}
+.scene{display:block;width:100%;height:auto;max-height:190px;margin:4px 0 -4px}
+.scene .moto{animation:ride 2.4s ease-in-out infinite}
+.scene .wheel{transform-box:fill-box;transform-origin:center;animation:spin .6s linear infinite}
+@keyframes ride{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.scene .moto,.scene .wheel{animation:none}}
+.sign{background:var(--card);color:var(--ink);border:0;border-radius:18px;padding:18px;box-shadow:0 12px 40px rgba(20,10,40,.35);gap:14px}
+.sign label,.stop .sl{color:var(--mute)!important;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.sign input,.sign select{background:var(--field);color:var(--ink);border:1.5px solid transparent;border-radius:10px;font-size:16px;text-transform:none;letter-spacing:0}
+.sign input:focus{border-color:var(--green2);outline:none;background:var(--card)}
+.seg{border:1.5px solid var(--line);border-radius:10px;background:var(--field)}
+.seg button{color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--green);color:#fff;border-radius:8px}
+.x{border:1.5px solid var(--line);color:var(--mute);border-radius:10px;background:var(--field)}
+.add{border:1.5px dashed var(--green2);color:var(--green2);border-radius:10px;text-transform:none}
+.chk{text-transform:none!important;letter-spacing:0!important;font-size:15px!important;color:var(--ink)!important}
+.chk input,.stop .sl input{accent-color:var(--green)}
+.go{background:linear-gradient(135deg,#f08a3e,#d9481f);color:#fff;border-radius:12px;font-size:21px;min-height:54px;box-shadow:0 6px 18px rgba(217,72,31,.35)}
+.stops{counter-reset:st;position:relative}
+.stop{position:relative}
+header::after{background:repeating-linear-gradient(90deg,var(--yellow) 0 46px,transparent 46px 80px);height:6px;opacity:.9}
+.empty{display:grid;gap:14px}
+.feats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-top:6px}
+.feat{background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.05);display:flex;gap:12px;align-items:flex-start}
+.feat svg{flex:none;width:34px;height:34px;padding:7px;border-radius:10px;background:light-dark(#fde8dc,#3a2419);color:var(--green2)}
+.feat b{display:block}
+.feat span{color:var(--mute);font-size:14px}
+.kpi{border:0;border-radius:14px}
+.kpi b{color:var(--ink)}
+.day,section.box,.alert{border-radius:16px}
+.pill{background:light-dark(#e7f6ec,#163322);color:var(--ok)}
+.pill.bad{background:var(--red);color:#fff}
+#map{border:0;border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.06)}
+.shield{border-radius:6px 6px 12px 12px}
+.road .t i{background:linear-gradient(90deg,#f08a3e,#d9481f)}
+.btn{border-radius:10px;border-width:1.5px}
+#status:not(:empty){background:var(--card);border-radius:12px;padding:10px 14px;margin-top:14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.wp{background:var(--yellow);color:#111;border-radius:4px;padding:0 6px;font-size:13px;font-weight:700;margin-left:4px}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div>
+    <h1>Rota da <em>Família</em></h1>
+    <svg class="scene" viewBox="0 0 400 150" role="img" aria-label="Moto na estrada entre montanhas e o sol do deserto">
+      <circle cx="300" cy="70" r="34" fill="#f6b93b" opacity=".95"/>
+      <path d="M0 110 L50 70 L85 92 L130 45 L175 88 L215 60 L260 96 L310 52 L360 90 L400 66 V150 H0Z" fill="#5b3a6e" opacity=".85"/>
+      <path d="M118 57 L130 45 L142 57 L134 55 L130 60 L125 55Z M298 64 L310 52 L322 64 L314 61 L310 66 L305 61Z" fill="#f4efe9" opacity=".9"/>
+      <path d="M0 122 L60 96 L110 114 L170 88 L240 118 L300 92 L360 116 L400 100 V150 H0Z" fill="#7c3a4f"/>
+      <path d="M0 150 L0 132 Q200 112 400 132 L400 150Z" fill="#2a2238"/>
+      <path d="M20 141 H60 M100 137 H140 M180 135 H220 M260 136 H300 M340 139 H380" stroke="#f6b93b" stroke-width="3" stroke-linecap="round"/>
+      <g transform="translate(160 89) scale(1.25)"><g class="moto">
+        <circle class="wheel" cx="10" cy="30" r="9" fill="none" stroke="#120f22" stroke-width="4" stroke-dasharray="6 2"/>
+        <circle class="wheel" cx="56" cy="30" r="9" fill="none" stroke="#120f22" stroke-width="4" stroke-dasharray="6 2"/>
+        <path d="M10 30 L24 18 L44 18 L56 30" fill="none" stroke="#120f22" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M20 19 Q28 8 44 12 L50 20 L30 22Z" fill="#d9481f"/>
+        <path d="M46 12 L54 6 L57 8" fill="none" stroke="#120f22" stroke-width="3" stroke-linecap="round"/>
+        <path d="M30 12 L36 -4 L44 -2 L40 10Z" fill="#120f22"/>
+        <circle cx="41" cy="-9" r="6" fill="#f6b93b" stroke="#120f22" stroke-width="2"/>
+        <path d="M36 -2 L50 6" stroke="#120f22" stroke-width="4" stroke-linecap="round"/>
+        <path d="M2 24 L-14 24 M0 28 L-22 28" stroke="#f4efe9" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+      </g></g>
+    </svg>
+    <p>Monte a viagem com quantas paradas quiser, inclusive fora do Brasil. O app divide em etapas por dia, sugere onde dormir, conta os postos no caminho e avisa os trechos longos sem combustível.</p>
+  </div>
+  <form class="sign" id="f" autocomplete="on">
+    <label>Saindo de<input id="orig" required placeholder="Ex.: Telêmaco Borba, PR"></label>
+    <div class="stops" id="stops" aria-label="Destinos em ordem"></div>
+    <button type="button" class="add" id="addStop">+ Adicionar parada</button>
+    <label class="chk"><input type="checkbox" id="volta"> Voltar para o ponto de saída</label>
+    <div class="row">
+      <label>Veículo
+        <div class="seg" role="group" aria-label="Veículo">
+          <button type="button" id="vMoto" aria-pressed="true">Moto</button>
+          <button type="button" id="vCarro" aria-pressed="false">Carro</button>
+        </div>
+      </label>
+      <label>Dividir por
+        <select id="modo"><option value="km">Km por dia</option><option value="dias">Dias ao volante</option></select>
+      </label>
+      <label id="lblN">Km por dia<input id="n" type="number" min="1" max="1500" value="600" inputmode="numeric"></label>
+    </div>
+    <div class="row">
+      <label>Autonomia do tanque (km)<input id="aut" type="number" min="50" value="250" inputmode="numeric"></label>
+      <label>Consumo (km/l)<input id="cons" type="number" min="1" step="0.1" value="25" inputmode="decimal"></label>
+      <label>Pessoas<input id="pess" type="number" min="1" max="16" value="2" inputmode="numeric"></label>
+      <label>Combustível (R$/l)<input id="preco" type="number" min="0" step="0.01" value="6.29" inputmode="decimal"></label>
+    </div>
+    <button class="go" id="go" type="submit">Planejar viagem</button>
+  </form>
+</div></header>
+
+<main>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div class="bar" id="bar"><i></i></div>
+  <div id="out">
+    <div class="empty"><h2>Pronto para pegar a estrada</h2>
+    <p style="margin:0">Coloque a saída e os destinos na ordem da viagem. Marque "dormir" onde vai pernoitar.</p>
+    <div class="feats">
+      <div class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 22V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17M2 22h14M15 9h2a2 2 0 0 1 2 2v6a2 2 0 0 0 4 0V8l-3-3"/><path d="M6 7h6v4H6z"/></svg><div><b>Postos no caminho</b><span>Alerta de trechos longos sem combustível, pela autonomia da moto.</span></div></div>
+      <div class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20V8l10-5 10 5v12M6 20v-6h4v6M14 12h4v4h-4z"/></svg><div><b>Onde dormir</b><span>Cidades de parada a cada dia e hotéis no Booking e Airbnb, mais baratos primeiro.</span></div></div>
+      <div class="feat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg><div><b>Estradas famosas</b><span>Rotas clássicas e pontos turísticos perto do seu caminho.</span></div></div>
+    </div>
+    <p class="note" style="margin:0">Dados do OpenStreetMap, gratuitos e colaborativos. Preço de hotel e estado das estradas abrem nos sites de cada país.</p></div>
+  </div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n, d=0) => Number(n).toLocaleString('pt-BR', {maximumFractionDigits:d, minimumFractionDigits:d});
+const brl = n => Number(n).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const hrs = s => { const h = Math.floor(s/3600), m = Math.round((s%3600)/60); return h ? `${h}h${String(m).padStart(2,'0')}` : `${m} min`; };
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const OVERPASS = ['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const VEH = {moto:{aut:250,cons:25}, carro:{aut:550,cons:11}};
+const COUNTRY = {br:'Brasil', ar:'Argentina', cl:'Chile', py:'Paraguai', uy:'Uruguai', bo:'Bolívia', pe:'Peru'};
+const CHUNK_KM = 500;
+const UFS={'Acre':'AC','Alagoas':'AL','Amapá':'AP','Amazonas':'AM','Bahia':'BA','Ceará':'CE','Distrito Federal':'DF','Espírito Santo':'ES','Goiás':'GO','Maranhão':'MA','Mato Grosso':'MT','Mato Grosso do Sul':'MS','Minas Gerais':'MG','Pará':'PA','Paraíba':'PB','Paraná':'PR','Pernambuco':'PE','Piauí':'PI','Rio de Janeiro':'RJ','Rio Grande do Norte':'RN','Rio Grande do Sul':'RS','Rondônia':'RO','Roraima':'RR','Santa Catarina':'SC','São Paulo':'SP','Sergipe':'SE','Tocantins':'TO'};
+// classic scenic roads; each adds pass-through points to the route
+const CLASSICS=[
+  {t:'Estrada da Graciosa (PR)', d:'Estrada histórica de paralelepípedo descendo a Serra do Mar até Morretes.', p:[{name:'Morretes',uf:'PR',cc:'br',lat:-25.476,lon:-48.833}]},
+  {t:'Quebrada de Humahuaca (Jujuy)', d:'Patrimônio da UNESCO: Purmamarca, Tilcara e Humahuaca pela Ruta 9.', p:[{name:'Tilcara',uf:'Argentina',cc:'ar',lat:-23.577,lon:-65.396},{name:'Humahuaca',uf:'Argentina',cc:'ar',lat:-23.205,lon:-65.350}]},
+  {t:'Cerro de 7 Colores, Cuesta de Lipán e Salinas Grandes', d:'O trecho mais famoso da Ruta 52, a caminho do Paso de Jama, chega a 4.170 m.', p:[{name:'Purmamarca',uf:'Argentina',cc:'ar',lat:-23.744,lon:-65.499},{name:'Salinas Grandes',uf:'Argentina',cc:'ar',lat:-23.62,lon:-65.87}]},
+  {t:'Quebrada de las Conchas e Cafayate (Salta)', d:'Ruta 68 entre cânions vermelhos, até a região dos vinhos de altitude.', p:[{name:'Cafayate',uf:'Argentina',cc:'ar',lat:-26.073,lon:-65.976}]},
+  {t:'Cuesta del Obispo e Cachi (Salta)', d:'Ruta 33 em curvas até o Parque Los Cardones e Cachi, com trecho da Ruta 40.', p:[{name:'Cachi',uf:'Argentina',cc:'ar',lat:-25.120,lon:-66.163}]},
+  {t:'Valle de la Luna (San Pedro de Atacama)', d:'Paisagem lunar a poucos km de San Pedro. Fecha à noite; ver horários.', p:[{name:'Valle de la Luna',uf:'Chile',cc:'cl',lat:-22.93,lon:-68.28}]},
+  {t:'San Antonio de los Cobres e Paso Sico', d:'Alternativa de altitude à Jama, com trechos de rípio (cascalho). Só com moto preparada.', p:[{name:'San Antonio de los Cobres',uf:'Argentina',cc:'ar',lat:-24.218,lon:-66.318}]}
+];
+let GEO={}, SEL={}; const LEGS={};
+try{ GEO=JSON.parse(localStorage.getItem('rotaGeo')||'{}'); SEL=JSON.parse(localStorage.getItem('rotaSel')||'{}'); }catch(e){}
+const saveGeo=()=>{ try{ localStorage.setItem('rotaGeo',JSON.stringify(GEO)); localStorage.setItem('rotaSel',JSON.stringify(SEL)); }catch(e){} };
+
+// city suggestions while typing (Photon, OpenStreetMap)
+function attachAC(inp){
+  const box=document.createElement('ul'); box.className='ac'; box.hidden=true;
+  inp.parentNode.style.position='relative'; inp.after(box); inp.setAttribute('autocomplete','off');
+  let t, seq=0;
+  inp.addEventListener('input',()=>{
+    clearTimeout(t); const q=inp.value.trim(); if(q.length<3){ box.hidden=true; return; }
+    t=setTimeout(async()=>{
+      const my=++seq;
+      try{
+        const j=await getJSON('https://photon.komoot.io/api/?limit=6&q='+encodeURIComponent(q));
+        if(my!==seq) return;
+        const items=(j.features||[]).map(f=>{ const p=f.properties, cc=(p.countrycode||'').toLowerCase();
+          return {lat:f.geometry.coordinates[1], lon:f.geometry.coordinates[0], name:p.name, cc,
+            uf:cc==='br'?(UFS[p.state]||p.state||''):(COUNTRY[cc]||p.country||''), sub:[p.state,p.country].filter(Boolean).join(', ')}; })
+          .filter(x=>x.name).filter((x,i,a)=>a.findIndex(y=>y.name===x.name&&y.sub===x.sub)===i);
+        box.innerHTML=items.map((x,i)=>`<li><button type="button" data-i="${i}"><b>${esc(x.name)}</b> <small>${esc(x.sub)}</small></button></li>`).join('');
+        box.hidden=!items.length;
+        box.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+          const x=items[b.dataset.i], label=x.name+(x.uf?', '+x.uf:'');
+          inp.value=label; GEO[label.toLowerCase()]={lat:x.lat,lon:x.lon,name:x.name,uf:x.uf,cc:x.cc}; saveGeo(); box.hidden=true; });
+      }catch(e){}
+    },350);
+  });
+  inp.addEventListener('blur',()=>setTimeout(()=>box.hidden=true,250));
+  inp.addEventListener('keydown',e=>{ if(e.key==='Escape') box.hidden=true; });
+}
+let veh = 'moto', map;
+
+function status(t, err){ const s=$('#status'); s.textContent=t; s.className=err?'err':''; }
+function progress(p){ const b=$('#bar'); b.style.display=p==null?'none':'block'; b.firstElementChild.style.width=(p||0)+'%'; }
+
+function setVeh(v){
+  veh=v; $('#vMoto').setAttribute('aria-pressed', v==='moto'); $('#vCarro').setAttribute('aria-pressed', v==='carro');
+  $('#aut').value=VEH[v].aut; $('#cons').value=VEH[v].cons;
+}
+$('#vMoto').onclick=()=>setVeh('moto'); $('#vCarro').onclick=()=>setVeh('carro');
+$('#modo').onchange=()=>{ const km=$('#modo').value==='km'; $('#lblN').firstChild.textContent=km?'Km por dia':'Dias ao volante'; $('#n').value=km?600:10; $('#n').max=km?1500:60; };
+
+// ---- destinations list ----
+function addStop(val='', sleepHere=true){
+  const d=document.createElement('div'); d.className='stop';
+  const n=$('#stops').children.length+1;
+  d.innerHTML=`<label style="display:grid;gap:4px"><span>Destino ${n}</span><input class="sv" required placeholder="${n===1?'Ex.: San Pedro de Atacama, Chile':'Próximo lugar'}"></label>
+    <label class="sl" title="Pernoitar aqui"><input type="checkbox" class="ss"> dormir</label>
+    <button type="button" class="x" aria-label="Remover destino">×</button>`;
+  d.querySelector('.sv').value=val; d.querySelector('.ss').checked=sleepHere; attachAC(d.querySelector('.sv'));
+  d.querySelector('.x').onclick=()=>{ if($('#stops').children.length>1){ d.remove(); renumber(); } };
+  $('#stops').appendChild(d);
+}
+function renumber(){ [...$('#stops').children].forEach((d,i)=>d.querySelector('span').textContent='Destino '+(i+1)); }
+function getStops(){ return [...$('#stops').children].map(d=>({q:d.querySelector('.sv').value.trim(), sleep:d.querySelector('.ss').checked})).filter(s=>s.q); }
+$('#addStop').onclick=()=>{ addStop(); $('#stops').lastElementChild.querySelector('.sv').focus(); };
+
+function hav(a, b){ // [lat,lon]
+  const R=6371, r=Math.PI/180, dLa=(b[0]-a[0])*r, dLo=(b[1]-a[1])*r;
+  const x=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+
+async function getJSON(url, opt){
+  const r = await fetch(url, opt);
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+
+function placeName(a, fallback){
+  const cc=(a.country_code||'').toLowerCase();
+  const nm=a.city||a.town||a.village||a.municipality||a.hamlet||a.tourism||fallback||'';
+  const uf=cc==='br'?(a['ISO3166-2-lvl4']||'').replace('BR-',''):'';
+  return {name:nm, uf:cc==='br'?uf:(COUNTRY[cc]||a.country||''), cc};
+}
+
+async function geocode(q){
+  const key=q.trim().toLowerCase(); if(GEO[key]) return {...GEO[key]};
+  const g=await geocodeNet(q); GEO[key]=g; saveGeo(); return {...g};
+}
+async function geocodeNet(q){
+  await sleep(1100); // Nominatim: 1 request/second
+  try{
+    const j = await getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&addressdetails=1&accept-language=pt-BR&q='+encodeURIComponent(q));
+    if(j[0]){ const a=j[0].address||{}, p=placeName(a, j[0].name);
+      return {lat:+j[0].lat, lon:+j[0].lon, name:j[0].name||p.name||j[0].display_name.split(',')[0], uf:p.uf, cc:p.cc}; }
+  }catch(e){}
+  const j = await getJSON('https://photon.komoot.io/api/?limit=1&q='+encodeURIComponent(q));
+  const f = j.features?.[0];
+  if(!f) throw new Error(`Não encontrei "${q}". Tente "Cidade, Estado" ou "Cidade, País".`);
+  const cc=(f.properties.countrycode||'').toLowerCase();
+  return {lat:f.geometry.coordinates[1], lon:f.geometry.coordinates[0], name:f.properties.name, uf:cc==='br'?(f.properties.state||''):(COUNTRY[cc]||f.properties.country||''), cc};
+}
+
+async function overpass(q, onTry){
+  const body='data='+encodeURIComponent('[out:json][timeout:120];'+q);
+  let last=new Error('Servidor de mapas indisponível');
+  for(let round=0; round<2; round++){
+    for(let k=0;k<OVERPASS.length;k++){
+      const u=OVERPASS[k]; onTry&&onTry((round*OVERPASS.length+k)/(2*OVERPASS.length));
+      const ac=new AbortController(), to=setTimeout(()=>ac.abort(), 100000);
+      try{
+        const r=await fetch(u,{method:'POST', body, signal:ac.signal});
+        const txt=await r.text();
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        const j=JSON.parse(txt);            // error pages are HTML/XML, not JSON
+        if(j.remark && /error/i.test(j.remark)) throw new Error(j.remark);
+        return j;
+      }catch(e){ last=e; }
+      finally{ clearTimeout(to); }
+    }
+    await sleep(3000);
+  }
+  throw last;
+}
+
+// route coordinates with cumulative km
+function buildLine(coords){
+  const pts = coords.map(c=>[c[1],c[0]]), km=[0];
+  for(let i=1;i<pts.length;i++) km.push(km[i-1]+hav(pts[i-1],pts[i]));
+  return {pts, km};
+}
+// sample every `step` km, optionally only inside [lo,hi]
+function sample(line, step, lo=0, hi=Infinity){
+  const out=[]; let next=lo, last=null;
+  line.pts.forEach((p,i)=>{ const k=line.km[i]; if(k<lo||k>hi) return; last={p,km:k}; if(k>=next){ out.push(last); next=k+step; } });
+  if(last && out[out.length-1]!==last) out.push(last);
+  return out;
+}
+function pointAt(line, k){
+  const i = line.km.findIndex(x=>x>=k); return line.pts[i<0?line.pts.length-1:i];
+}
+// nearest sampled point -> km along + distance off-route
+function snap(samples, lat, lon){
+  let best={d:1e9,km:0};
+  for(const s of samples){ const d=hav(s.p,[lat,lon]); if(d<best.d) best={d, km:s.km}; }
+  return best;
+}
+const tag = (e,k) => e.tags?.[k];
+const pos = e => e.lat!=null ? [e.lat,e.lon] : [e.center.lat,e.center.lon];
+const ll = p => `${p[0].toFixed(4)},${p[1].toFixed(4)}`;
+
+async function plan(ev){
+  ev.preventDefault();
+  const go=$('#go'); go.disabled=true; progress(3);
+  const aut=+$('#aut').value||250, cons=+$('#cons').value||20, preco=+$('#preco').value||0;
+  try{
+    save();
+    const list=getStops();
+    if(!list.length) throw new Error('Informe pelo menos um destino.');
+    status('Procurando os lugares no mapa…');
+    const A = await geocode($('#orig').value);
+    const W=[{...A, sleep:true}];
+    for(const s of list) W.push({...(await geocode(s.q)), sleep:s.sleep});
+    W[W.length-1].sleep=true;
+    if($('#volta').checked){ W[W.length-1].sleep=true; W.push({...A, sleep:true, back:true}); }
+
+    progress(12); status('Calculando a rota…');
+    const legKeys=[], legAlts=[];
+    for(let i=1;i<W.length;i++){
+      const key=[W[i-1],W[i]].map(w=>(+w.lon).toFixed(4)+','+(+w.lat).toFixed(4)).join(';');
+      if(!LEGS[key]){
+        status(`Calculando caminhos de ${W[i-1].name} até ${W[i].name}…`);
+        const r=await getJSON(`https://router.project-osrm.org/route/v1/driving/${key}?overview=full&geometries=geojson&steps=true&alternatives=3`);
+        if(r.code!=='Ok'||!r.routes?.length) throw new Error(`Não consegui traçar a rota de ${W[i-1].name} até ${W[i].name}.`);
+        LEGS[key]=r.routes;
+      }
+      legKeys.push(key); legAlts.push(LEGS[key]);
+    }
+    const chosen=legAlts.map((a,i)=>a[Math.min(SEL[legKeys[i]]||0,a.length-1)]);
+    const coords=[]; chosen.forEach((c,i)=>coords.push(...(i?c.geometry.coordinates.slice(1):c.geometry.coordinates)));
+    const route={geometry:{coordinates:coords}, distance:chosen.reduce((a,c)=>a+c.distance,0), duration:chosen.reduce((a,c)=>a+c.duration,0), legs:chosen.map(c=>c.legs[0])};
+    const topRefs=r=>{ const m={}; r.legs[0].steps.forEach(st=>{ const k=(st.ref||'').split(';')[0].trim(); if(k) m[k]=(m[k]||0)+st.distance; }); return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]); };
+    const alts=legAlts.map((a,i)=>({from:W[i].name, to:W[i+1].name, key:legKeys[i], sel:Math.min(SEL[legKeys[i]]||0,a.length-1), opts:a.map(r=>({km:r.distance/1000, s:r.duration, via:topRefs(r)}))}));
+    const line=buildLine(route.geometry.coordinates);
+    const total=line.km[line.km.length-1], totalS=route.duration;
+    const ratio = route.distance/1000/total; // osrm km vs our km
+    // km (in our scale) of each waypoint along the line
+    let acc=0; W[0].km=0;
+    route.legs.forEach((lg,i)=>{ acc+=lg.distance/1000/ratio; W[i+1].km=Math.min(acc,total); });
+
+    // roads by ref
+    const roads={};
+    for(const lg of route.legs) for(const st of lg.steps){
+      const ref=(st.ref||'').split(';')[0].trim(); const k=ref||'Outras vias';
+      roads[k]=(roads[k]||0)+st.distance/1000;
+    }
+
+    // segments between overnight waypoints, split into days
+    const sleepers=W.filter(w=>w.sleep);
+    const segs=[]; for(let i=1;i<sleepers.length;i++) segs.push({a:sleepers[i-1], b:sleepers[i], len:sleepers[i].km-sleepers[i-1].km});
+    let daysPer;
+    if($('#modo').value==='km'){ const kpd=+$('#n').value||600; daysPer=segs.map(s=>Math.max(1,Math.ceil(s.len*ratio/kpd))); }
+    else{
+      const N=Math.max(segs.length, +$('#n').value||segs.length);
+      daysPer=segs.map(s=>Math.max(1,Math.round(N*s.len/total)));
+      let diff=N-daysPer.reduce((a,b)=>a+b,0);
+      while(diff!==0){ const i=segs.reduce((bi,s,k)=>(s.len/daysPer[k] > segs[bi].len/daysPer[bi])===(diff>0)?k:bi,0); if(diff<0&&daysPer[i]===1) break; daysPer[i]+=Math.sign(diff); diff-=Math.sign(diff); }
+    }
+    const targets=[]; // intermediate overnight km
+    segs.forEach((s,i)=>{ const per=s.len/daysPer[i]; for(let k=1;k<daysPer[i];k++) targets.push({t:s.a.km+k*per, per, lo:s.a.km, hi:s.b.km}); });
+
+    // ---- Overpass: fuel & tolls per chunk (so out-and-back roads count twice) ----
+    const fuel=[], tolls=[], places=[], hotels=[], sights=[]; let osmOk=true;
+    const chunks=[]; for(let k=0;k<total;k+=CHUNK_KM) chunks.push([k, Math.min(total,k+CHUNK_KM)]);
+    const tp=targets.map(x=>pointAt(line,x.t));
+    const sleepPts=[...tp, ...sleepers.slice(1).filter(w=>!w.back).map(w=>[w.lat,w.lon])];
+    const extra=Math.ceil(tp.length/10)+Math.ceil(sleepPts.length/10);
+    const steps=chunks.length+extra; let done=0;
+    const tick=()=>{ done++; progress(15+65*done/steps); };
+    for(const [lo,hi] of chunks){
+      status(`Buscando postos e pedágios… trecho ${fmt(lo*ratio)} a ${fmt(hi*ratio)} km`);
+      const samples=sample(line,2,lo,hi), qs=sample(line,5,lo,hi);
+      try{
+        const j=await overpass(`(nwr[amenity=fuel](around:1000,${qs.map(s=>ll(s.p)).join(',')});node[barrier=toll_booth](around:150,${qs.map(s=>ll(s.p)).join(',')});nwr[tourism~"^(attraction|viewpoint|museum)$"][wikidata](around:8000,${sample(line,10,lo,hi).map(s=>ll(s.p)).join(',')});nwr[natural~"^(volcano|salt_pond)$"][wikidata](around:8000,${sample(line,10,lo,hi).map(s=>ll(s.p)).join(',')}););out center tags;`);
+        for(const e of j.elements||[]){
+          const [la,lo2]=pos(e), s=snap(samples,la,lo2);
+          if(tag(e,'amenity')!=='fuel'&&tag(e,'barrier')!=='toll_booth'){ if(tag(e,'name')) sights.push({name:tag(e,'name:pt')||tag(e,'name'), kind:tag(e,'tourism')||tag(e,'natural'), km:s.km, off:s.d, lat:la, lon:lo2, id:e.type+e.id}); continue; }
+          const o={name:tag(e,'name')||tag(e,'brand')||'Posto sem nome', km:s.km, lat:la, lon:lo2, id:e.type+e.id, h24:tag(e,'opening_hours')==='24/7'};
+          (tag(e,'barrier')==='toll_booth'?tolls:fuel).push(o);
+        }
+      }catch(e){ console.warn('overpass chunk', e); osmOk=false; }
+      tick();
+    }
+    // cities near day-end targets
+    for(let i=0;i<tp.length;i+=10){
+      status('Procurando cidades para dormir no caminho…');
+      try{ const j=await overpass(`(${tp.slice(i,i+10).map(p=>`node[place~"^(city|town)$"](around:35000,${ll(p)});`).join('')});out;`); places.push(...(j.elements||[])); }
+      catch(e){ console.warn('overpass places', e); }
+      tick();
+    }
+    for(let i=0;i<sleepPts.length;i+=10){
+      status('Procurando hotéis…');
+      try{ const j=await overpass(`(${sleepPts.slice(i,i+10).map(p=>`nwr[tourism~"^(hotel|motel|guest_house|hostel)$"](around:30000,${ll(p)});`).join('')});out center tags;`); hotels.push(...(j.elements||[])); }
+      catch(e){ console.warn('overpass hotels', e); }
+      tick();
+    }
+
+    progress(82); status('Escolhendo as cidades de pernoite…');
+    const stops = targets.map((x,i)=>{
+      const smp=sample(line,2,Math.max(x.lo,x.t-x.per*0.5),Math.min(x.hi,x.t+x.per*0.5));
+      let best=null, bs=1e9;
+      for(const e of places){
+        const c=snap(smp,e.lat,e.lon); if(c.d>=25) continue;
+        const pop=+(tag(e,'population')||'0').replace(/\D/g,'')||0;
+        const score=Math.abs(c.km-x.t)+2.5*c.d-(tag(e,'place')==='city'?15:0)-Math.log10(pop+1)*4;
+        if(score<bs){bs=score;best={e,...c};}
+      }
+      if(!best || Math.abs(best.km-x.t)>x.per*0.45) return {name:'', lat:tp[i][0], lon:tp[i][1], km:x.t, guess:true, sleep:true};
+      return {name:tag(best.e,'name'), lat:best.e.lat, lon:best.e.lon, km:best.km, sleep:true};
+    });
+    // name + country from Nominatim (1 request/second)
+    for(const s of stops){
+      try{
+        const j = await getJSON(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=pt-BR&lat=${s.lat}&lon=${s.lon}`);
+        const p=placeName(j.address||{});
+        if(!s.name) s.name=p.name; s.uf=p.uf; s.cc=p.cc;
+      }catch(e){}
+      if(!s.name) s.name=`Km ${fmt(s.km*ratio)} da rota`;
+      await sleep(1100);
+    }
+    const nights=[...sleepers.map(w=>({...w, wp:true})), ...stops].sort((a,b)=>a.km-b.km);
+    const passBy=W.filter(w=>!w.sleep);
+
+    const uniq=a=>{const m=new Map(); a.forEach(x=>{const k=x.id+'@'+Math.round(x.km/20); m.set(k,x);}); return [...m.values()].sort((a,b)=>a.km-b.km);};
+    const F=uniq(fuel), T=uniq(tolls), S=uniq(sights);
+    const lineSmp=sample(line,10);
+    const classics=CLASSICS.map(c=>({...c, near:Math.min(...c.p.map(p=>snap(lineSmp,p.lat,p.lon).d)), at:snap(lineSmp,c.p[0].lat,c.p[0].lon).km}))
+      .filter(c=>c.near<150 && !c.p.every(p=>W.some(w=>hav([w.lat,w.lon],[p.lat,p.lon])<3))).sort((a,b)=>a.at-b.at);
+    const marks=[{km:0,name:A.name},...F,{km:total,name:'chegada'}]; const gaps=[];
+    for(let i=1;i<marks.length;i++) gaps.push({from:marks[i-1].km, to:marks[i].km, len:marks[i].km-marks[i-1].km, before:marks[i-1].name, after:marks[i].name});
+    const bigGaps=osmOk?gaps.filter(g=>g.len*ratio>aut*0.6).sort((a,b)=>b.len-a.len):[];
+    const hotelsFor=s=>hotels.map(h=>{const p=pos(h); return {h, d:hav(p,[s.lat,s.lon])};}).filter(x=>x.d<8 && tag(x.h,'name')).filter((x,i,a)=>a.findIndex(y=>y.h.id===x.h.id)===i).sort((a,b)=>a.d-b.d).slice(0,6);
+
+    progress(100);
+    const days=[];
+    for(let i=0;i<nights.length-1;i++){
+      const a=nights[i], b=nights[i+1];
+      const legF=F.filter(f=>f.km>=a.km && f.km<b.km), legT=T.filter(t=>t.km>=a.km && t.km<b.km);
+      const legGap=gaps.filter(g=>g.to>a.km && g.from<b.km).reduce((m,g)=>Math.max(m,Math.min(g.to,b.km)-Math.max(g.from,a.km)),0);
+      days.push({a,b,km:b.km-a.km, secs:totalS*(b.km-a.km)/total, F:legF, T:legT, S:S.filter(x=>x.km>=a.km&&x.km<b.km), gap:legGap, via:passBy.filter(w=>w.km>a.km&&w.km<b.km), hotels:i<nights.length-2?hotelsFor(b):[]});
+    }
+    const ccs=[...new Set([...W,...stops].map(w=>w.cc).filter(Boolean))];
+    const PP={classics,S,alts,pess:Math.max(1,+$('#pess').value||2),A,W,total:total*ratio,ratio,totalS,days,F,T,roads,bigGaps,aut,cons,preco,line,nights,osmOk,ccs};
+    render(PP); storePlan(PP);
+    status(osmOk?`Rota pronta: ${W.map(w=>w.name).join(' → ')}.`:'Rota pronta, mas parte dos postos não carregou (o servidor do OpenStreetMap não respondeu). Toque em Planejar de novo daqui a pouco.', !osmOk);
+  }catch(e){
+    console.error(e); status('Algo deu errado: '+(e.message||e)+' Os servidores gratuitos às vezes ficam lentos; tente de novo em um minuto.', true);
+  }finally{ go.disabled=false; setTimeout(()=>progress(null),600); }
+}
+
+const ROADINFO = {
+  br:`<b>Brasil:</b> <a href="https://pesquisarodovias.cnt.org.br/" target="_blank" rel="noopener">Pesquisa CNT de Rodovias</a> (estado do asfalto), <a href="https://www.gov.br/prf/pt-br" target="_blank" rel="noopener">PRF</a> e <a href="https://servicos.dnit.gov.br/condicoes/" target="_blank" rel="noopener">DNIT</a> (interdições).`,
+  ar:`<b>Argentina:</b> <a href="https://www.ruta0.com/estado-de-rutas/" target="_blank" rel="noopener">Estado de rutas (Ruta 0)</a> e <a href="https://www.argentina.gob.ar/transporte/vialidad" target="_blank" rel="noopener">Vialidad Nacional</a>.`,
+  cl:`<b>Chile:</b> <a href="https://www.pasosfronterizos.gov.cl/" target="_blank" rel="noopener">Pasos Fronterizos</a> (abertura das fronteiras, inclusive o Paso de Jama) e <a href="https://www.ruta0.com/paso-de-jama.htm" target="_blank" rel="noopener">situação do Paso de Jama</a>.`
+};
+
+function render(P){
+  const litros=P.total/P.cons, maxGap=P.bigGaps[0]?.len||0;
+  const roads=Object.entries(P.roads).filter(([k,v])=>v>=5).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const roadMax=roads[0]?.[1]||1;
+  const where=(s)=>s.name+(s.uf?', '+s.uf:'');
+  const bookingLink=(s)=>`https://www.booking.com/searchresults.pt-br.html?ss=${encodeURIComponent(where(s))}&order=price&group_adults=${P.pess}&no_rooms=1`;
+  const airbnbLink=(s)=>`https://www.airbnb.com.br/s/${encodeURIComponent(where(s))}/homes?adults=${P.pess}`;
+  const gmaps=(q)=>`https://www.google.com/maps/search/${encodeURIComponent(q)}`;
+  const intl=P.ccs.some(c=>c!=='br');
+  $('#out').innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><b>${fmt(P.total)} km</b><span>distância total</span></div>
+      <div class="kpi"><b>${hrs(P.totalS)}</b><span>ao volante, sem paradas</span></div>
+      <div class="kpi"><b>${P.days.length} ${P.days.length>1?'dias':'dia'}</b><span>de estrada, média de ${fmt(P.total/P.days.length)} km/dia</span></div>
+      <div class="kpi"><b>${P.F.length}</b><span>postos a até 1 km da rota</span></div>
+      <div class="kpi"><b>${P.T.length}</b><span>praças de pedágio mapeadas</span></div>
+      <div class="kpi"><b>${brl(litros*P.preco)}</b><span>combustível para o veículo (~${fmt(litros)} l${intl?', preço do Brasil':''})</span></div>
+      <div class="kpi ${maxGap*P.ratio>P.aut*0.8?'warn':''}"><b>${P.osmOk?fmt(maxGap*P.ratio)+' km':'—'}</b><span>maior trecho sem posto mapeado</span></div>
+    </div>
+    ${P.bigGaps.length?`<div class="alert"><h2>Trechos longos sem posto</h2>
+      <p style="margin:0 0 6px">Sua autonomia é de ${fmt(P.aut)} km. Nestes trechos não há posto mapeado; encha o tanque antes e, se passar de ${fmt(P.aut*0.8)} km, leve galão.</p>
+      ${(()=>{ const li=g=>`<li><b>${fmt(g.len*P.ratio)} km</b> entre o km ${fmt(g.from*P.ratio)} e o km ${fmt(g.to*P.ratio)}. Último posto antes: ${esc(g.before)}.</li>`;
+        return `<ul>${P.bigGaps.slice(0,3).map(li).join('')}</ul>`+(P.bigGaps.length>3?`<details class="more"><summary>Ver mais ${P.bigGaps.length-3} trechos</summary><ul>${P.bigGaps.slice(3,20).map(li).join('')}</ul></details>`:''); })()}
+      <p class="note" style="margin:6px 0 0">O OpenStreetMap pode não ter todos os postos, mas no deserto e na cordilheira os trechos vazios costumam ser reais.</p></div>`:''}
+    ${P.alts.some(a=>a.opts.length>1)?`<section class="box"><h2>Escolha o caminho</h2>
+      <p class="note" style="margin:0 0 8px">Onde existe mais de um caminho, toque para trocar. O app recalcula postos, paradas e hotéis.</p>
+      <div class="alts">${P.alts.map((a,i)=>a.opts.length<2?'':`<div><b>${esc(a.from)} → ${esc(a.to)}</b><div class="opts">${a.opts.map((o,k)=>`<button type="button" class="opt" data-key="${esc(a.key)}" data-k="${k}" aria-pressed="${k===a.sel}">${k===0?'Mais rápido':'Alternativa '+k}: ${fmt(o.km)} km · ${hrs(o.s)}${o.via.length?'<br><small>via '+o.via.map(esc).join(', ')+'</small>':''}</button>`).join('')}</div></div>`).join('')}</div>
+    </section>`:'<p class="note">Os servidores de rota só encontraram um caminho razoável para cada trecho.</p>'}
+    ${P.classics.length?`<section class="box"><h2>Estradas famosas perto da sua rota</h2>
+      <p class="note" style="margin:0 0 8px">Rotas clássicas de moto a menos de 150 km do caminho. Toque em incluir e o app refaz a viagem passando por lá.</p>
+      <div class="alts">${P.classics.map((c,i)=>`<div><b>${esc(c.t)}</b><br><small>${esc(c.d)} (a ${fmt(c.near)} km do caminho atual)</small><div class="opts"><button type="button" class="opt cl" data-i="${CLASSICS.indexOf(CLASSICS.find(x=>x.t===c.t))}" data-at="${c.at}">Incluir na rota</button></div></div>`).join('')}</div>
+    </section>`:''}
+    <div id="map" aria-label="Mapa da rota"></div>
+    <div class="days">${P.days.map((d,i)=>`
+      <details class="day"${i===0?' open':''}>
+        <summary><span class="dn">${i+1}</span><span class="dt"><h3><span class="sr">Dia ${i+1}: </span>${esc(d.a.name)} → ${esc(d.b.name)}${d.b.uf?' ('+esc(d.b.uf)+')':''}${d.b.wp?'<span class="wp">destino</span>':''}</h3>
+          <span class="meta">${fmt(d.km*P.ratio)} km · ${hrs(d.secs)} ao volante · km ${fmt(d.a.km*P.ratio)} a ${fmt(d.b.km*P.ratio)}${d.via.length?' · passa por '+d.via.map(w=>esc(w.name)).join(', '):''}${P.osmOk&&d.gap*P.ratio>P.aut*0.8?' · <b class="hot">trecho sem posto</b>':''}</span></span></summary>
+        <div class="body">
+          <div>
+            <h4>Postos no trecho</h4>
+            <p style="margin:0 0 6px"><b>${d.F.length}</b> postos · <b>${d.T.length}</b> pedágios${d.F.some(f=>f.h24)?` · ${d.F.filter(f=>f.h24).length} abertos 24h`:''}</p>
+            ${!P.osmOk&&!d.F.length?'<p class="note">Postos deste trecho não carregaram: o servidor do OpenStreetMap não respondeu.</p>':d.gap*P.ratio>P.aut*0.6?`<span class="pill ${d.gap*P.ratio>P.aut*0.8?'bad':''}">Atenção: ${fmt(d.gap*P.ratio)} km sem posto mapeado. Abasteça antes.</span>`:'<span class="pill">Postos bem distribuídos</span>'}
+            ${d.S.length?`<h4 style="margin-top:12px">Pontos turísticos perto da estrada</h4><ul>${d.S.slice(0,8).map(x=>`<li>km ${fmt(x.km*P.ratio)}: <a href="${gmaps(x.name+' '+x.lat+','+x.lon)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.off>2?` <small>(${fmt(x.off)} km da estrada)</small>`:''}</li>`).join('')}</ul>`:''}
+            <ul>${d.F.filter((f,k,a)=>k%Math.max(1,Math.ceil(a.length/6))===0).slice(0,6).map(f=>`<li>km ${fmt(f.km*P.ratio)}: ${esc(f.name)}${f.h24?' (24h)':''}</li>`).join('')}</ul>
+          </div>
+          ${i<P.days.length-1?`<div>
+            <h4>Onde dormir em ${esc(d.b.name)}${d.b.uf?' ('+esc(d.b.uf)+')':''}</h4>
+            ${d.b.guess?'<p class="note">Não achei cidade de porte médio perto desse ponto; esta é a localidade mais próxima. Vale olhar as vizinhas no mapa.</p>':''}
+            ${d.hotels.length?d.hotels.map(x=>`<div class="hotel"><b>${esc(tag(x.h,'name'))}</b> <small>${esc({hotel:'Hotel',motel:'Motel',guest_house:'Pousada',hostel:'Hostel'}[tag(x.h,'tourism')]||'')}${tag(x.h,'stars')?' · '+esc(tag(x.h,'stars'))+'★':''} · ${fmt(x.d,1)} km do centro</small>${tag(x.h,'phone')?`<br><small>Tel. ${esc(tag(x.h,'phone'))}</small>`:''}</div>`).join(''):'<p class="note">Nenhum hotel cadastrado no OpenStreetMap aqui. Use os botões abaixo.</p>'}
+            <div class="links">
+              <a class="btn" href="${bookingLink(d.b)}" target="_blank" rel="noopener">Mais baratos no Booking</a>
+              <a class="btn" href="${airbnbLink(d.b)}" target="_blank" rel="noopener">Airbnb</a>
+              <a class="btn" href="${gmaps('hotel em '+where(d.b))}" target="_blank" rel="noopener">Hotéis no Google Maps</a>
+            </div>
+          </div>`:`<div><h4>Chegada</h4><p style="margin:0">Fim da viagem em ${esc(d.b.name)}.</p>
+            ${d.b.back?'':`<div class="links"><a class="btn" href="${bookingLink(d.b)}" target="_blank" rel="noopener">Hospedagem no destino</a> <a class="btn" href="${airbnbLink(d.b)}" target="_blank" rel="noopener">Airbnb</a></div>`}</div>`}
+        </div>
+      </details>`).join('')}
+    </div>
+    <section class="box">
+      <h2>Estradas e fronteiras</h2>
+      <div class="roads">${roads.map(([k,v])=>`<div class="road"><span class="shield">${esc(k)}</span><span class="t"><i style="width:${(v/roadMax*100).toFixed(1)}%"></i></span><span>${fmt(v)} km</span></div>`).join('')}</div>
+      <p>O estado do asfalto e as interdições não estão em nenhuma base aberta e atualizada. Consulte antes de sair:</p>
+      <ul>${(P.ccs.length?P.ccs:['br']).filter(c=>ROADINFO[c]).map(c=>`<li>${ROADINFO[c]}</li>`).join('')}</ul>
+      ${intl?'<p class="note">Para cruzar fronteira de carro ou moto: documento do veículo no seu nome (ou autorização registrada), carta verde/seguro Mercosul e RG ou passaporte. Fronteiras de montanha podem fechar por neve ou vento.</p>':''}
+      <p class="note">Fontes: rota OSRM; cidades, postos, pedágios e hotéis do OpenStreetMap (podem faltar estabelecimentos em regiões pouco mapeadas); custo de combustível estimado pelo consumo informado.</p>
+    </section>
+    <div class="toolbar"><button type="button" class="tb" id="edit">Editar viagem</button><button type="button" class="tb main" id="pdf">Exportar PDF</button></div>
+`;
+  drawMap(P);
+  document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{ if(b.getAttribute('aria-pressed')==='true') return; SEL[b.dataset.key]=+b.dataset.k; saveGeo(); $('#f').requestSubmit(); });
+  document.querySelectorAll('.cl').forEach(b=>b.onclick=()=>{
+    const c=CLASSICS[+b.dataset.i], at=+b.dataset.at;
+    // position among the typed destinations: before the first one that comes later on the route
+    const idx=P.W.slice(1).findIndex(w=>!w.back && w.km>at);
+    const rows=[...$('#stops').children], before=idx<0?null:rows[idx];
+    c.p.forEach(p=>{ const label=p.name+', '+p.uf; GEO[label.toLowerCase()]=p; addStop(label,false); if(before) $('#stops').insertBefore($('#stops').lastElementChild, before); });
+    renumber(); saveGeo(); $('#f').requestSubmit(); window.scrollTo({top:0,behavior:'smooth'});
+  });
+  $('#edit').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
+  $('#pdf').onclick=()=>{ document.querySelectorAll('details').forEach(d=>d.open=true); document.title='Viagem '+P.W.map(w=>w.name).join(' - '); window.print(); };
+}
+
+function drawMap(P){
+  if(!window.L){ $('#map').textContent='Mapa indisponível sem internet.'; return; }
+  if(map){ map.remove(); map=null; }
+  map = L.map('map', {scrollWheelZoom:false});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:18, attribution:'© OpenStreetMap'}).addTo(map);
+  const pl = L.polyline(P.line.pts, {color:'#d9481f', weight:5, opacity:.95}).addTo(map);
+  P.F.forEach(f=>L.circleMarker([f.lat,f.lon],{radius:4,color:'#fff',fillColor:'#2d2459',weight:1,fillOpacity:1}).bindPopup(`${esc(f.name)}<br>km ${fmt(f.km*P.ratio)}`).addTo(map));
+  P.T.forEach(t=>L.circleMarker([t.lat,t.lon],{radius:5,color:'#111',fillColor:'#f5c400',weight:2,fillOpacity:1}).bindPopup(`Pedágio<br>km ${fmt(t.km*P.ratio)}`).addTo(map));
+  P.W.filter(w=>!w.sleep).forEach(w=>L.circleMarker([w.lat,w.lon],{radius:8,color:'#111',fillColor:'#f5c400',weight:2,fillOpacity:1}).bindTooltip(esc(w.name),{direction:'top'}).addTo(map));
+  P.nights.forEach((s,i)=>{ if(s.back) return;
+    L.marker([s.lat,s.lon],{icon:L.divIcon({className:'pin'+(s.wp?' pinwp':''), html:i===0?'S':String(i), iconSize:[28,28]})})
+      .bindPopup(`<b>${i===0?'Saída':'Noite '+i}</b><br>${esc(s.name)}`).addTo(map); });
+  map.fitBounds(pl.getBounds(), {padding:[20,20]});
+}
+
+function storePlan(P){
+  try{
+    const step=Math.max(1,Math.ceil(P.line.pts.length/6000));
+    const line={pts:P.line.pts.filter((p,i)=>i%step===0||i===P.line.pts.length-1).map(p=>[+p[0].toFixed(5),+p[1].toFixed(5)]), km:[]};
+    localStorage.setItem('rotaUltima', JSON.stringify({...P, line, savedAt:Date.now()}));
+  }catch(e){ console.warn('não salvou offline', e); }
+}
+function restorePlan(){
+  try{
+    const P=JSON.parse(localStorage.getItem('rotaUltima')||'null'); if(!P) return;
+    render(P);
+    const d=new Date(P.savedAt);
+    status(`Última viagem planejada (${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}), guardada no aparelho e disponível sem internet.`);
+  }catch(e){}
+}
+function save(){ try{ localStorage.setItem('rotaFamilia2', JSON.stringify({o:$('#orig').value,s:getStops(),r:$('#volta').checked,m:$('#modo').value,n:$('#n').value,v:veh,a:$('#aut').value,pp:$('#pess').value,c:$('#cons').value,p:$('#preco').value})); }catch(e){} }
+function load(){
+  let s=null; try{ s=JSON.parse(localStorage.getItem('rotaFamilia2')||'null'); }catch(e){}
+  if(!s){ // first visit: the family's trip as an example
+    $('#orig').value='Telêmaco Borba, PR';
+    addStop('San Pedro de Atacama, Chile', true); addStop('Antofagasta, Chile', true); addStop('Mano del Desierto, Chile', false);
+    $('#volta').checked=true; return;
+  }
+  $('#orig').value=s.o||''; (s.s?.length?s.s:[{q:'',sleep:true}]).forEach(x=>addStop(x.q,x.sleep)); $('#volta').checked=!!s.r;
+  $('#modo').value=s.m||'km'; $('#modo').onchange(); setVeh(s.v||'moto');
+  $('#n').value=s.n; $('#aut').value=s.a; if(s.pp) $('#pess').value=s.pp; $('#cons').value=s.c; $('#preco').value=s.p;
+}
+attachAC($('#orig'));
+load();
+restorePlan();
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+$('#f').addEventListener('submit', plan);
+}
+</script>
+</body>
+</html>
