@@ -1,5 +1,5 @@
 // Rota da Família: works offline with the last planned trip
-const V='rota-v4', TILES='rota-tiles';
+const V='rota-v5', TILES='rota-tiles';
 const SHELL=['./','index.html','manifest.webmanifest','icon-180.png','icon-512.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
 self.addEventListener('install',e=>{ e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())); });
